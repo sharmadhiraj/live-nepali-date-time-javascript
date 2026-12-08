@@ -1,25 +1,102 @@
+<!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Live Nepali Date Time - Example</title>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live Nepali Date Time: Nepali date and time clock and AD to BS converter</title>
+    <meta name="description"
+          content="Show a live Nepali (Bikram Sambat) date and time on any web page with one script, and convert dates between English (AD) and Nepali (BS). No build step, no dependencies.">
+    <meta property="og:title" content="Live Nepali Date Time">
+    <meta property="og:description"
+          content="A live Nepali date and time clock and an AD to BS date converter for any web page.">
+    <meta property="og:type" content="website">
+    <link rel="canonical" href="https://sharmadhiraj.github.io/live-nepali-date-time-javascript/">
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 640px;
+            margin: 0 auto;
+            padding: 30px 16px;
+            line-height: 1.5;
+        }
+
+        .clock div:first-child {
+            font-size: 1.6rem;
+        }
+
+        .clock {
+            padding: 16px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+
+        form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        input {
+            width: 5.5em;
+            padding: 4px;
+        }
+
+        output {
+            display: block;
+            margin-top: 8px;
+            min-height: 3em;
+        }
+    </style>
 </head>
 
-<style>
-    body {
-        padding: 30px;
-    }
-</style>
-
 <body>
-<div>
+<h1>Live Nepali Date Time</h1>
+<div class="clock" aria-label="Live clock">
     <div id="DATE_IN_NEPALI"></div>
     <div id="DATE_IN_ENGLISH"></div>
     <div id="TIME_IN_NEPALI"></div>
     <div id="TIME_IN_ENGLISH"></div>
 </div>
-</body>
+
+<h2>Convert a date</h2>
+<form id="convert-form" aria-label="Date converter">
+    <select id="direction" aria-label="Direction">
+        <option value="ad">English (AD) to Nepali (BS)</option>
+        <option value="bs">Nepali (BS) to English (AD)</option>
+    </select>
+    <input id="year" type="number" placeholder="Year" aria-label="Year" required>
+    <input id="month" type="number" placeholder="Month" aria-label="Month" min="1" max="12" required>
+    <input id="day" type="number" placeholder="Day" aria-label="Day" min="1" max="32" required>
+    <button type="submit">Convert</button>
+</form>
+<output id="result" aria-live="polite"></output>
+
 <script src="nepali.js"></script>
 <script>
-    updateClock()
+    updateClock();
+
+    const form = document.getElementById("convert-form");
+    const [year, month, day] = ["year", "month", "day"].map(id => document.getElementById(id));
+    const today = new Date();
+    year.value = today.getFullYear();
+    month.value = today.getMonth() + 1;
+    day.value = today.getDate();
+
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        const values = [year, month, day].map(input => Number(input.value));
+        const result = document.getElementById("result");
+        if (document.getElementById("direction").value === "ad") {
+            const [english, nepali] = convertToNepaliDate(...values);
+            result.textContent = `${english} / ${nepali}`;
+        } else {
+            const date = toEnglishDate(...values);
+            result.textContent = date
+                ? `${date.year}-${padZero(date.month)}-${padZero(date.day)}, ${ENGLISH_DAY_NAMES[date.weekday]}`
+                : "Invalid date";
+        }
+    });
 </script>
+</body>
 </html>
