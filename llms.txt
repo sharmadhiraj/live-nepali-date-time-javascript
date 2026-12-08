@@ -1,0 +1,36 @@
+# Live Nepali Date Time
+
+> A dependency-free JavaScript file that shows a live Nepali (Bikram Sambat) date and time on a web page and converts dates between English (AD) and Nepali (BS).
+
+## When to use
+
+- Use it when you need a live Nepali date and time clock on a page with a single script tag and no build step.
+- Use it when you need AD to BS or BS to AD conversion in the browser or Node.js.
+- Not for: dates outside AD 1944-01-01 to AD 2034-04-13 (BS 2000 to 2090), holidays or festival data, Nepali date pickers.
+
+## Install
+
+Copy nepali.js into your project and include it: <script src="nepali.js"></script>. In Node.js: const nepali = require("./nepali.js").
+
+## API
+
+- updateClock(options): start the live clock; fills the elements with ids DATE_IN_NEPALI, DATE_IN_ENGLISH, TIME_IN_NEPALI, TIME_IN_ENGLISH. Options: timeZone (IANA name, default device time), hour12 (default false).
+- stopClock(): stop the live clock.
+- toNepaliDate(year, month, day): English date to {year, month, day, weekday, english, nepali}, or null if unsupported. weekday is 1 (Sunday) to 7 (Saturday).
+- toEnglishDate(year, month, day): Nepali date to {year, month, day, weekday}, or null if unsupported.
+- convertToNepaliDate(year, month, day): English date to [english text, Nepali text], or ["Invalid date", "अवैध मिति"].
+- convertToNepaliDigits(text): replace 0-9 with Nepali digits.
+- isDateSupported(year, month, day), isNepaliDateSupported(year, month, day): range and validity checks.
+
+## Example
+
+```js
+const [english, nepali] = convertToNepaliDate(2026, 1, 2);
+// "2082 Paush 18, Friday", "२०८२ पौष १८, शुक्रबार"
+```
+
+## Links
+
+- [README](https://github.com/sharmadhiraj/live-nepali-date-time-javascript/blob/master/README.md)
+- [Live demo](https://sharmadhiraj.github.io/live-nepali-date-time-javascript/)
+- [CHANGELOG](https://github.com/sharmadhiraj/live-nepali-date-time-javascript/blob/master/CHANGELOG.md)

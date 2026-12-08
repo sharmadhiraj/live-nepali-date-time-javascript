@@ -1,89 +1,95 @@
 # Live Nepali Date Time
 
-Display Nepali date and time on your website. Supports live updates as well as one-off date conversions.
+Show a live Nepali (Bikram Sambat) date and time on any web page with one script, and convert dates between English (AD)
+and Nepali (BS). No dependencies, no build step.
 
-#### Example Output:
-
-२०८२ पौष १८, शुक्रबार  
-2082 Paush 18, Friday  
-०९:२७:२३  
-09:27:23
-
-### TL;DR
-
-Include `nepali.js` and call `updateClock()` to show live Nepali/English date and time, or use
-`convertToNepaliDate(year,month, day)` for one-off conversions. Test suite is available in the `test/` folder.
-
-<hr>
-
-### Setup
-
-Include the script in your project:
-
-```<script src="nepali.js"></script>```
-
-### Live Clock
-
-To display a live updating clock, add HTML elements where the date/time will appear. Supported IDs:
+[Live demo](https://sharmadhiraj.github.io/live-nepali-date-time-javascript/)
 
 ```
+२०८२ पौष १८, शुक्रबार
+2082 Paush 18, Friday
+०९:२७:२३
+09:27:23
+```
+
+## Install
+
+Copy `nepali.js` into your project and include it:
+
+```html
+<script src="nepali.js"></script>
+```
+
+In Node.js: `const nepali = require("./nepali.js");`
+
+## Live clock
+
+Add elements with these ids (use only the ones you need), then call `updateClock()`:
+
+```html
 <div id="DATE_IN_NEPALI"></div>
 <div id="DATE_IN_ENGLISH"></div>
 <div id="TIME_IN_NEPALI"></div>
 <div id="TIME_IN_ENGLISH"></div>
-```
 
-Then call the updateClock function after including the script:
-
-```
+<script src="nepali.js"></script>
 <script>
     updateClock();
 </script>
 ```
 
-This will automatically refresh every second and update the specified elements.
+It refreshes every second. Options:
 
-### One-Off Date Conversion
+| Option     | Default            | Description                                        |
+|------------|--------------------|----------------------------------------------------|
+| `timeZone` | device time zone   | IANA name, for example `"Asia/Kathmandu"`          |
+| `hour12`   | `false`            | `true` shows `07:06:01 PM` instead of `19:06:01`   |
 
-For direct comparison or single date conversion, you can call:
-
-```
-<script>
-  const [english, nepali] = convertToNepaliDate(2026, 1, 2);
-  console.log(english); // "2082 Paush 18, Friday"
-  console.log(nepali);  // "२०८२ पौष १८, शुक्रबार"
-</script>
+```js
+updateClock({timeZone: "Asia/Kathmandu", hour12: true});
 ```
 
-This works independently of the DOM and does not require HTML elements.
+`stopClock()` stops it.
 
-<hr>
+## Convert a date
 
-### Notes
+```js
+const [english, nepali] = convertToNepaliDate(2026, 1, 2);
+// "2082 Paush 18, Friday", "२०८२ पौष १८, शुक्रबार"
 
-- Supports years from 1944 to 2033 (English calendar).
-- Time automatically converts to Nepali digits for Nepali display.
-- Live clock and one-off conversion functions are independent.
+toNepaliDate(2026, 4, 14);
+// {year: 2083, month: 1, day: 1, weekday: 3, english: "2083 Baisakh 1, Tuesday", nepali: "२०८३ बैशाख १, मंगलबार"}
 
-### Testing
+toEnglishDate(2083, 1, 1);
+// {year: 2026, month: 4, day: 14, weekday: 3}
+```
 
-A basic test suite is in the `test/` folder. Open `test/index.test.html` to run tests defined in `test/nepali.test.js`,
-with results shown on the page.
+| Function                                 | Returns                                                              |
+|------------------------------------------|----------------------------------------------------------------------|
+| `convertToNepaliDate(year, month, day)`  | `[english text, Nepali text]`, or `["Invalid date", "अवैध मिति"]`      |
+| `toNepaliDate(year, month, day)`         | English date to a Nepali date object, or `null`                      |
+| `toEnglishDate(year, month, day)`        | Nepali date to an English date object, or `null`                     |
+| `isDateSupported(year, month, day)`      | Whether an English date is in range                                  |
+| `isNepaliDateSupported(year, month, day)`| Whether a Nepali date is valid and in range                          |
+| `convertToNepaliDigits(text)`            | `text` with 0-9 replaced by Nepali digits                            |
 
-### Future Improvements / Features
+`weekday` is 1 (Sunday) to 7 (Saturday). Conversion does not need the DOM.
 
-- **Extended Year Support:** Support for English years beyond 2033, so users can convert future dates without
-  limitation.
-- **Customizable Date/Time Format:** Allow users to choose formats, e.g., YYYY/MM/DD, DD-MM-YYYY, 12-hour vs. 24-hour
-  clock, or custom Nepali layouts.
-- **Timezone Awareness:** Automatic adjustment for different timezones to accurately display local Nepali time.
-- **Localization Options:** Support for alternative Nepali scripts, abbreviations, or English transliteration
-  variations.
-- **Performance Optimizations:** Reduce memory and CPU usage for live clocks on pages with multiple instances.
-- **Integration with Frameworks:** Lightweight wrappers for React, Vue, and Angular to simplify integration.
-- **Event Hooks:** Allow developers to run callbacks on date change or at specific times.
+## Notes
 
-### Feedback & Suggestions
+- Supported range: English 1944-01-01 to 2034-04-13 (Nepali 2000 to 2090).
+- Time shows in Nepali digits for the Nepali element.
 
-Your feedback is welcome! If you notice any inconsistencies, bugs, or have ideas for improvement, please open an issue
-or submit a pull request.
+## Testing
+
+`npm test` runs the node tests, including a round trip over every supported day. For the browser, open
+`test/index.test.html`.
+
+## Migrating from the earlier version
+
+Nothing breaks: `updateClock()` and `convertToNepaliDate()` work as before. Some dates from earlier versions were one
+day off in a few years (see CHANGELOG), so results for those dates change.
+
+## Feedback
+
+Found a wrong date or have an idea? Open an issue or a pull request.
