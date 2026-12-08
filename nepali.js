@@ -105,25 +105,11 @@ const ENGLISH_MONTH_NAMES = [
 ];
 
 const NEPALI_DAY_NAMES = [
-    "",
-    "आइतबार",
-    "सोमबार",
-    "मंगलबार",
-    "बुधबार",
-    "बिहिबार",
-    "शुक्रबार",
-    "शनिबार",
+    "", "आइतबार", "सोमबार", "मंगलबार", "बुधबार", "बिहिबार", "शुक्रबार", "शनिबार"
 ];
 
 const ENGLISH_DAY_NAMES = [
-    "",
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
+    "", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 ];
 
 const EN_TO_NP_DIGITS = {
@@ -131,32 +117,191 @@ const EN_TO_NP_DIGITS = {
     "5": "५", "6": "६", "7": "७", "8": "८", "9": "९"
 };
 
-const GREGORIAN_MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const LEAP_YEAR_MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-
+const MS_PER_DAY = 86400000;
 const BASE_ENGLISH_YEAR = 1944;
-const BASE_NEPALI_YEAR = 2000;
+const FIRST_NEPALI_YEAR = NEPALI_YEAR_DAYS[0][0];
+const LAST_NEPALI_YEAR = NEPALI_YEAR_DAYS[NEPALI_YEAR_DAYS.length - 1][0];
 const BASE_NEPALI_MONTH = 9;
-const BASE_NEPALI_DAY = 16;
+const BASE_NEPALI_DAY = 17;
 
-let previousDate = null;
+const BASE_EPOCH_DAY = Date.UTC(BASE_ENGLISH_YEAR, 0, 1) / MS_PER_DAY;
+const NEPALI_YEAR_START_OFFSETS = buildNepaliYearStartOffsets();
+const LAST_EPOCH_DAY = BASE_EPOCH_DAY + NEPALI_YEAR_START_OFFSETS[NEPALI_YEAR_START_OFFSETS.length - 1] - 1;
+const LAST_ENGLISH_YEAR = new Date(LAST_EPOCH_DAY * MS_PER_DAY).getUTCFullYear();
+
 let clockInterval = null;
-let DOM_ELEMENTS = null;
+let clockElements = null;
+let clockOptions = {};
+let renderedDay = null;
 
 
-function updateClock() {
-    if (!DOM_ELEMENTS) {
+function buildNepaliYearStartOffsets() {
+    const offsets = [-daysBeforeNepaliMonth(0, BASE_NEPALI_MONTH) - (BASE_NEPALI_DAY - 1)];
+    NEPALI_YEAR_DAYS.forEach((row, index) => {
+        offsets.push(offsets[index] + yearLength(row));
+    });
+    return offsets;
+}
+
+function yearLength(row) {
+    return row.slice(1).reduce((sum, d) => sum + d, 0);
+}
+
+function daysBeforeNepaliMonth(yearIndex, month) {
+    return NEPALI_YEAR_DAYS[yearIndex].slice(1, month).reduce((sum, d) => sum + d, 0);
+}
+
+function epochDayOf(year, month, day) {
+    return Date.UTC(year, month - 1, day) / MS_PER_DAY;
+}
+
+function weekdayOfEpochDay(epochDay) {
+    return new Date(epochDay * MS_PER_DAY).getUTCDay() + 1;
+}
+
+function isInteger(value) {
+    return Number.isInteger(value);
+}
+
+function isGregorianLeapYear(year) {
+    return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+}
+
+function daysInEnglishMonth(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function isDateSupported(year, month, day) {
+    if (![year, month, day].every(isInteger)) return false;
+    if (month < 1 || month > 12 || day < 1 || day > daysInEnglishMonth(year, month)) return false;
+    const epochDay = epochDayOf(year, month, day);
+    return epochDay >= BASE_EPOCH_DAY && epochDay <= LAST_EPOCH_DAY;
+}
+
+function isNepaliDateSupported(year, month, day) {
+    if (![year, month, day].every(isInteger)) return false;
+    if (year < FIRST_NEPALI_YEAR || year > LAST_NEPALI_YEAR || month < 1 || month > 12) return false;
+    if (day < 1 || day > NEPALI_YEAR_DAYS[year - FIRST_NEPALI_YEAR][month]) return false;
+    const epochDay = nepaliToEpochDay(year, month, day);
+    return epochDay >= BASE_EPOCH_DAY && epochDay <= LAST_EPOCH_DAY;
+}
+
+function nepaliToEpochDay(year, month, day) {
+    const yearIndex = year - FIRST_NEPALI_YEAR;
+    return BASE_EPOCH_DAY + NEPALI_YEAR_START_OFFSETS[yearIndex] + daysBeforeNepaliMonth(yearIndex, month) + day - 1;
+}
+
+function epochDayToNepali(epochDay) {
+    const offset = epochDay - BASE_EPOCH_DAY;
+    let yearIndex = NEPALI_YEAR_START_OFFSETS.findIndex((start, i) => offset < NEPALI_YEAR_START_OFFSETS[i + 1] && offset >= start);
+    let remaining = offset - NEPALI_YEAR_START_OFFSETS[yearIndex];
+    let month = 1;
+    while (remaining >= NEPALI_YEAR_DAYS[yearIndex][month]) {
+        remaining -= NEPALI_YEAR_DAYS[yearIndex][month];
+        month++;
+    }
+    return {year: FIRST_NEPALI_YEAR + yearIndex, month, day: remaining + 1};
+}
+
+function describeNepaliDate(nepali, epochDay) {
+    const weekday = weekdayOfEpochDay(epochDay);
+    const english = `${nepali.year} ${ENGLISH_MONTH_NAMES[nepali.month]} ${nepali.day}, ${ENGLISH_DAY_NAMES[weekday]}`;
+    const nepaliText = convertToNepaliDigits(
+        `${nepali.year} ${NEPALI_MONTH_NAMES[nepali.month]} ${nepali.day}, ${NEPALI_DAY_NAMES[weekday]}`
+    );
+    return {
+        year: nepali.year,
+        month: nepali.month,
+        day: nepali.day,
+        weekday,
+        english,
+        nepali: nepaliText,
+    };
+}
+
+/** English (AD) date to a Nepali (BS) date object, or null when outside the supported range. */
+function toNepaliDate(englishYear, englishMonth, englishDay) {
+    if (!isDateSupported(englishYear, englishMonth, englishDay)) return null;
+    const epochDay = epochDayOf(englishYear, englishMonth, englishDay);
+    return describeNepaliDate(epochDayToNepali(epochDay), epochDay);
+}
+
+/** Nepali (BS) date to an English (AD) date object, or null when outside the supported range. */
+function toEnglishDate(nepaliYear, nepaliMonth, nepaliDay) {
+    if (!isNepaliDateSupported(nepaliYear, nepaliMonth, nepaliDay)) return null;
+    const epochDay = nepaliToEpochDay(nepaliYear, nepaliMonth, nepaliDay);
+    const date = new Date(epochDay * MS_PER_DAY);
+    return {
+        year: date.getUTCFullYear(),
+        month: date.getUTCMonth() + 1,
+        day: date.getUTCDate(),
+        weekday: weekdayOfEpochDay(epochDay),
+    };
+}
+
+/** Returns [english text, nepali text] for an English date, or ["Invalid date", "अवैध मिति"]. */
+function convertToNepaliDate(englishYear, englishMonth, englishDay) {
+    const date = toNepaliDate(englishYear, englishMonth, englishDay);
+    return date ? [date.english, date.nepali] : ["Invalid date", "अवैध मिति"];
+}
+
+function convertToNepaliDigits(str) {
+    return str.replace(/\d/g, d => EN_TO_NP_DIGITS[d]);
+}
+
+function padZero(n) {
+    return n.toString().padStart(2, "0");
+}
+
+function readClockParts(now, timeZone) {
+    if (!timeZone) {
+        return {
+            year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate(),
+            hour: now.getHours(), minute: now.getMinutes(), second: now.getSeconds(),
+        };
+    }
+    const parts = {};
+    new Intl.DateTimeFormat("en-US", {
+        timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric",
+        hour: "numeric", minute: "numeric", second: "numeric",
+    }).formatToParts(now).forEach(p => {
+        if (p.type !== "literal") parts[p.type] = Number(p.value);
+    });
+    return parts;
+}
+
+function formatClockTime(parts, hour12) {
+    const hour = hour12 ? (parts.hour % 12 || 12) : parts.hour;
+    const text = `${padZero(hour)}:${padZero(parts.minute)}:${padZero(parts.second)}`;
+    return hour12 ? `${text} ${parts.hour < 12 ? "AM" : "PM"}` : text;
+}
+
+/**
+ * Starts the live clock. Options: {timeZone: "Asia/Kathmandu" (default: device time zone), hour12: false}.
+ * Fills the elements with ids DATE_IN_NEPALI, DATE_IN_ENGLISH, TIME_IN_NEPALI and TIME_IN_ENGLISH.
+ */
+function updateClock(options = {}) {
+    clockOptions = options;
+    if (clockElements) {
+        startClock();
+    } else if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", () => {
             initializeDOMElements();
             startClock();
-        });
+        }, {once: true});
     } else {
+        initializeDOMElements();
         startClock();
     }
 }
 
+function stopClock() {
+    if (clockInterval) clearInterval(clockInterval);
+    clockInterval = null;
+}
+
 function initializeDOMElements() {
-    DOM_ELEMENTS = {
+    clockElements = {
         englishTime: document.getElementById("TIME_IN_ENGLISH"),
         nepaliTime: document.getElementById("TIME_IN_NEPALI"),
         englishDate: document.getElementById("DATE_IN_ENGLISH"),
@@ -165,119 +310,34 @@ function initializeDOMElements() {
 }
 
 function startClock() {
+    stopClock();
+    renderedDay = null;
     refreshClock();
-    if (clockInterval) clearInterval(clockInterval);
     clockInterval = setInterval(refreshClock, 1000);
 }
 
 function refreshClock() {
-    const now = new Date();
+    const parts = readClockParts(new Date(), clockOptions.timeZone);
+    const timeString = formatClockTime(parts, clockOptions.hour12 === true);
 
-    const timeString =
-        padZero(now.getHours()) + ":" +
-        padZero(now.getMinutes()) + ":" +
-        padZero(now.getSeconds());
+    if (clockElements.englishTime) clockElements.englishTime.textContent = timeString;
+    if (clockElements.nepaliTime) clockElements.nepaliTime.textContent = convertToNepaliDigits(timeString);
 
-    if (DOM_ELEMENTS?.englishTime) DOM_ELEMENTS.englishTime.textContent = timeString;
-    if (DOM_ELEMENTS?.nepaliTime) DOM_ELEMENTS.nepaliTime.textContent = convertToNepaliDigits(timeString);
-
-    if (!isSameCalendarDay(previousDate, now)) {
-        const dateParts = convertToNepaliDate(
-            now.getFullYear(),
-            now.getMonth() + 1,
-            now.getDate()
-        );
-
-        if (DOM_ELEMENTS?.englishDate) DOM_ELEMENTS.englishDate.textContent = dateParts[0];
-        if (DOM_ELEMENTS?.nepaliDate) DOM_ELEMENTS.nepaliDate.textContent = dateParts[1];
-    }
-    previousDate = new Date(now.getTime());
+    const dayKey = `${parts.year}-${parts.month}-${parts.day}`;
+    if (dayKey === renderedDay) return;
+    renderedDay = dayKey;
+    const [english, nepali] = convertToNepaliDate(parts.year, parts.month, parts.day);
+    if (clockElements.englishDate) clockElements.englishDate.textContent = english;
+    if (clockElements.nepaliDate) clockElements.nepaliDate.textContent = nepali;
 }
 
-function isSameCalendarDay(date1, date2) {
-    if (!(date1 instanceof Date && date2 instanceof Date)) return false;
-    return date1.getFullYear() === date2.getFullYear()
-        && date1.getMonth() === date2.getMonth()
-        && date1.getDate() === date2.getDate();
-}
-
-function isGregorianLeapYear(year) {
-    return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
-}
-
-function convertToNepaliDate(englishYear, englishMonth, englishDay) {
-    if (!isDateSupported(englishYear, englishMonth, englishDay)) {
-        return ["Invalid date", "अवैध मिति"];
-    }
-
-    let totalEnglishDays = 0;
-    let weekday = 7;
-
-    for (let y = BASE_ENGLISH_YEAR; y < englishYear; y++) {
-        const months = isGregorianLeapYear(y) ? LEAP_YEAR_MONTH_DAYS : GREGORIAN_MONTH_DAYS;
-        totalEnglishDays += months.reduce((sum, d) => sum + d, 0);
-    }
-
-    const monthsThisYear = isGregorianLeapYear(englishYear) ? LEAP_YEAR_MONTH_DAYS : GREGORIAN_MONTH_DAYS;
-    for (let m = 0; m < englishMonth - 1; m++) {
-        totalEnglishDays += monthsThisYear[m];
-    }
-
-    totalEnglishDays += englishDay - 1;
-
-    let nepYear = BASE_NEPALI_YEAR;
-    let nepMonth = BASE_NEPALI_MONTH;
-    let nepDay = BASE_NEPALI_DAY;
-    let nepMonthIndex = BASE_NEPALI_MONTH - 1;
-    let yearIndex = 0;
-
-    while (totalEnglishDays > 0) {
-        nepDay++;
-        weekday++;
-
-        const daysInNepMonth = NEPALI_YEAR_DAYS[yearIndex][nepMonth];
-        if (nepDay > daysInNepMonth) {
-            nepDay = 1;
-            nepMonth++;
-            nepMonthIndex++;
-        }
-
-        if (weekday > 7) weekday = 1;
-        if (nepMonth > 12) {
-            nepMonth = 1;
-            nepYear++;
-        }
-        if (nepMonthIndex > 12) {
-            nepMonthIndex = 1;
-            yearIndex++;
-        }
-        totalEnglishDays--;
-    }
-
-    const englishDateStr = `${nepYear} ${ENGLISH_MONTH_NAMES[nepMonth]} ${nepDay}, ${ENGLISH_DAY_NAMES[weekday]}`;
-    const nepaliDateStr = `${nepYear} ${NEPALI_MONTH_NAMES[nepMonth]} ${nepDay}, ${NEPALI_DAY_NAMES[weekday]}`;
-
-    return [englishDateStr, convertToNepaliDigits(nepaliDateStr)];
-}
-
-
-function isDateSupported(year, month, day) {
-    if (year < 1944 || year > 2033) {
-        return false;
-    }
-    if (month < 1 || month > 12) {
-        return false;
-    }
-    const daysInMonth = (isGregorianLeapYear(year) ? LEAP_YEAR_MONTH_DAYS : GREGORIAN_MONTH_DAYS)[month - 1];
-    return day >= 1 && day <= daysInMonth;
-}
-
-
-function padZero(n) {
-    return n.toString().padStart(2, "0");
-}
-
-
-function convertToNepaliDigits(str) {
-    return str.replace(/\d/g, d => EN_TO_NP_DIGITS[d]);
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+        convertToNepaliDate, toNepaliDate, toEnglishDate, convertToNepaliDigits,
+        isDateSupported, isNepaliDateSupported, updateClock, stopClock,
+        SUPPORTED_RANGE: {
+            firstEnglishYear: BASE_ENGLISH_YEAR, lastEnglishYear: LAST_ENGLISH_YEAR,
+            firstNepaliYear: FIRST_NEPALI_YEAR, lastNepaliYear: LAST_NEPALI_YEAR,
+        },
+    };
 }

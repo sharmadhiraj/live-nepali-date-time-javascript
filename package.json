@@ -1,0 +1,11 @@
+{
+  "name": "live-nepali-date-time",
+  "description": "Display a live Nepali (Bikram Sambat) date and time on a web page, and convert dates between English (AD) and Nepali (BS).",
+  "private": true,
+  "license": "MIT",
+  "main": "nepali.js",
+  "repository": "github:sharmadhiraj/live-nepali-date-time-javascript",
+  "scripts": {
+    "test": "node --test test/nepali.node.test.js"
+  }
+}
