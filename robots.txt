@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sharmadhiraj.github.io/live-nepali-date-time-javascript/sitemap.xml
